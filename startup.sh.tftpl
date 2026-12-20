@@ -1,0 +1,21 @@
+#!/bin/bash
+exec > /var/log/ecom-setup.log 2>&1
+set -x
+
+apt-get update -y
+apt-get install -y docker.io
+systemctl enable --now docker
+
+docker network create ecom-net || true
+
+for svc in user:3001 products:3002 orders:3003 cart:3004; do
+  name=$${svc%%:*}
+  port=$${svc##*:}
+  docker run -d --restart unless-stopped \
+    --name $name-service --network ecom-net \
+    -p $port:$port ${dockerhub_user}/ecom-$name:latest
+done
+
+docker run -d --restart unless-stopped \
+  --name frontend --network ecom-net \
+  -p 80:3000 -p 3000:3000 ${dockerhub_user}/ecom-frontend:latest
